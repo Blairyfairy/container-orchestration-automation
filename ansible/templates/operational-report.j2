@@ -1,0 +1,38 @@
+Container Automation Operational Report
+=======================================
+
+Host
+----
+Name: {{ ansible_hostname }}
+Kernel: {{ ansible_kernel }}
+Architecture: {{ ansible_architecture }}
+CPU cores: {{ ansible_processor_vcpus }}
+Memory MB: {{ ansible_memtotal_mb }}
+
+Kernel inspection
+-----------------
+Command: {{ kernel_result.cmd }}
+Return code: {{ kernel_result.rc }}
+Output:
+{{ kernel_result.stdout }}
+
+Memory inspection
+-----------------
+{{ memory_result.stdout }}
+
+Process snapshot
+---------------
+{{ process_result.stdout }}
+
+Docker state
+------------
+Return code: {{ docker_result.rc }}
+{{ docker_result.stdout | default('Docker unavailable') }}
+
+Runtime checks
+--------------
+{% for result in runtime_checks.results %}
+Command: {{ result.cmd | default('unknown') }}
+Return code: {{ result.rc | default('unknown') }}
+Output: {{ result.stdout | default('') }}
+{% endfor %}

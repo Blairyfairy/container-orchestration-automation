@@ -1,0 +1,75 @@
+---
+- name: Inspect and configure container runtime state
+  hosts: managed
+  gather_facts: true
+
+  vars:
+    report_path: /tmp/container-automation-report.txt
+    inspection_commands:
+      - uname -a
+      - id
+      - docker --version
+
+  tasks:
+    - name: Verify required runtime commands
+      ansible.builtin.command:
+        cmd: "{{ item }}"
+      loop: "{{ inspection_commands }}"
+      register: runtime_checks
+      changed_when: false
+      failed_when: false
+
+    - name: Capture kernel information
+      ansible.builtin.command:
+        cmd: uname -a
+      register: kernel_result
+      changed_when: false
+
+    - name: Capture memory layout
+      ansible.builtin.shell: |
+        awk '/MemTotal|MemAvailable|SwapTotal/ {print $1, $2, $3}' /proc/meminfo
+      args:
+        executable: /bin/sh
+      register: memory_result
+      changed_when: false
+
+    - name: Capture process snapshot
+      ansible.builtin.command:
+        cmd: ps -eo pid,ppid,user,stat,%cpu,%mem,comm --sort=-%cpu
+      register: process_result
+      changed_when: false
+
+    - name: Capture Docker workload state
+      ansible.builtin.command:
+        cmd: docker ps --format '{{.Names}}|{{.Image}}|{{.Status}}'
+      register: docker_result
+      changed_when: false
+      failed_when: false
+
+    - name: Assert kernel command completed
+      ansible.builtin.assert:
+        that:
+          - kernel_result.rc == 0
+        fail_msg: "Kernel inspection failed."
+
+    - name: Render operational report
+      ansible.builtin.template:
+        src: templates/operational-report.j2
+        dest: "{{ report_path }}"
+        mode: "0644"
+      notify:
+        - Report generated
+
+    - name: Display selected registered values
+      ansible.builtin.debug:
+        msg:
+          kernel_rc: "{{ kernel_result.rc }}"
+          kernel_stdout: "{{ kernel_result.stdout }}"
+          memory_stdout: "{{ memory_result.stdout }}"
+          docker_rc: "{{ docker_result.rc }}"
+          docker_stdout: "{{ docker_result.stdout | default('Docker unavailable') }}"
+
+  handlers:
+    - name: Report generated
+      ansible.builtin.debug:
+        msg: "Operational report updated: {{ report_path }}"
